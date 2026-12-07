@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "221569567866",
+    "project_id": "qomer-a2afe",
+    "storage_bucket": "qomer-a2afe.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:221569567866:android:b14705a76ef28a5667ffc3",
+        "android_client_info": {
+          "package_name": "com.example.omlet_reborn"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCn4D35g5ZmGmB7ErMMpouTLI1p7FPkAng"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

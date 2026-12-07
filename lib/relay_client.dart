@@ -40,30 +40,17 @@ class RelayClient {
   String? _room;
   String? _token;
 
-  // Thông tin proxy riêng do Relay Server cấp cho Guest.
-  String? _serverAddress;
-  int? _proxyPort;
-
   bool _disposed = false;
   bool _udpReady = false;
 
   Stream<Map<String, dynamic>> get events => _events.stream;
 
   bool get isConnected => _tcp != null;
+
   bool get isUdpReady => _udpReady;
 
   String? get roomCode => _room;
   String? get roomToken => _token;
-
-  String? get serverAddress => _serverAddress;
-  int? get proxyPort => _proxyPort;
-
-  String? get proxyEndpoint {
-    if (_serverAddress == null || _proxyPort == null) {
-      return null;
-    }
-    return '$_serverAddress:$_proxyPort';
-  }
 
   // =====================================================
   // TCP
@@ -138,6 +125,7 @@ class RelayClient {
       if (_pendingRequest == completer) {
         _pendingRequest = null;
       }
+
       rethrow;
     }
   }
@@ -168,7 +156,7 @@ class RelayClient {
 
       _emit(message);
     } catch (_) {
-      // Bỏ qua dữ liệu TCP không hợp lệ.
+      // Ignore invalid TCP data.
     }
   }
 
@@ -196,22 +184,15 @@ class RelayClient {
     _room = response['room']?.toString();
     _token = response['token']?.toString();
 
-    _serverAddress = null;
-    _proxyPort = null;
-
     _validateRoomData();
 
-    // Host sử dụng MinecraftTunnelService.kt trên Android.
-    // Không tạo thêm UDP socket tại Dart.
+    // Host sử dụng UDP socket của MinecraftTunnelService.kt.
+    // Không khởi tạo UDP socket thứ hai trong RelayClient.
 
     return _room!;
   }
 
   Future<String> joinRoom(String code) async {
-    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      throw ArgumentError('Mã phòng phải gồm 6 chữ số.');
-    }
-
     final response = await _sendRequest({
       'type': 'join',
       'room': code,
@@ -226,19 +207,9 @@ class RelayClient {
     _room = response['room']?.toString();
     _token = response['token']?.toString();
 
-    _serverAddress = response['serverAddress']?.toString();
-
-    final rawProxyPort = response['proxyPort'];
-    _proxyPort = rawProxyPort is num
-        ? rawProxyPort.toInt()
-        : int.tryParse(rawProxyPort?.toString() ?? '');
-
     _validateRoomData();
-    _validateGuestProxy();
 
-    // QUAN TRỌNG:
-    // Guest dùng UDP proxy riêng, không đăng ký OMLT vào 19133.
-    // Chế độ raw UDP sẽ được triển khai trong Android TunnelService.
+    await _startUdp();
 
     return _room!;
   }
@@ -257,23 +228,8 @@ class RelayClient {
     }
   }
 
-  void _validateGuestProxy() {
-    final address = _serverAddress;
-    final port = _proxyPort;
-
-    if (address == null || address.trim().isEmpty) {
-      throw Exception('Relay không trả về serverAddress.');
-    }
-
-    if (port == null || port < 1 || port > 65535) {
-      throw Exception('Relay trả về proxyPort không hợp lệ.');
-    }
-  }
-
   // =====================================================
-  // OMLT UDP
-  // Dùng cho kiểm tra giao thức OMLT cũ.
-  // Guest tunnel raw UDP không sử dụng phần này.
+  // BINARY UDP
   // =====================================================
 
   Uint8List _buildPacket(
@@ -294,6 +250,7 @@ class RelayClient {
     final packet = Uint8List(headerSize + payload.length);
 
     packet.setRange(0, 4, magic);
+
     packet[4] = 1;
     packet[5] = type;
 
@@ -307,7 +264,7 @@ class RelayClient {
     return packet;
   }
 
-  Future<void> startLegacyOmltUdp() async {
+  Future<void> _startUdp() async {
     _heartbeat?.cancel();
     await _udpSubscription?.cancel();
 
@@ -315,7 +272,10 @@ class RelayClient {
     _udp = null;
     _udpReady = false;
 
-    if (_room == null || _token == null) {
+    final room = _room;
+    final token = _token;
+
+    if (room == null || token == null) {
       throw StateError('Chưa có thông tin phòng.');
     }
 
@@ -346,6 +306,8 @@ class RelayClient {
 
     _sendRegistration();
 
+    // Re-register periodically in case NAT mapping expires
+    // or the initial registration packet is lost.
     _heartbeat = Timer.periodic(
       const Duration(seconds: 10),
       (_) {
@@ -358,6 +320,7 @@ class RelayClient {
 
   void _sendRegistration() {
     final udp = _udp;
+
     if (udp == null) return;
 
     try {
@@ -378,6 +341,7 @@ class RelayClient {
 
   void _handleUdpPacket(Uint8List data) {
     if (data.length < headerSize) return;
+
     if (data.length > maxPacketSize) return;
 
     for (int i = 0; i < 4; i++) {
@@ -402,6 +366,7 @@ class RelayClient {
           'room': room,
         });
       }
+
       return;
     }
 
@@ -419,11 +384,12 @@ class RelayClient {
     });
   }
 
+  // Send arbitrary binary bytes.
   void sendUdpBytes(List<int> bytes) {
     final udp = _udp;
 
     if (udp == null) {
-      throw StateError('UDP OMLT chưa được khởi tạo.');
+      throw StateError('UDP chưa sẵn sàng.');
     }
 
     final packet = _buildPacket(typeData, bytes);
@@ -435,6 +401,7 @@ class RelayClient {
     );
   }
 
+  // Backward-compatible string method.
   void sendUdpPayload(String payload) {
     sendUdpBytes(utf8.encode(payload));
   }
@@ -459,21 +426,13 @@ class RelayClient {
   // DISCONNECT
   // =====================================================
 
-  void _clearRoomData() {
-    _udpReady = false;
-
-    _room = null;
-    _token = null;
-
-    _serverAddress = null;
-    _proxyPort = null;
-  }
-
   void _handleDisconnect() {
     _tcp = null;
 
     _heartbeat?.cancel();
     _heartbeat = null;
+
+    _udpReady = false;
 
     _udpSubscription?.cancel();
     _udpSubscription = null;
@@ -481,7 +440,8 @@ class RelayClient {
     _udp?.close();
     _udp = null;
 
-    _clearRoomData();
+    _room = null;
+    _token = null;
 
     final completer = _pendingRequest;
     _pendingRequest = null;
@@ -509,14 +469,17 @@ class RelayClient {
     _udp?.close();
     _udp = null;
 
-    _clearRoomData();
+    _udpReady = false;
+
+    _room = null;
+    _token = null;
 
     final completer = _pendingRequest;
     _pendingRequest = null;
 
     if (completer != null && !completer.isCompleted) {
       completer.completeError(
-        SocketException('Đã ngắt kết nối Relay.'),
+        SocketException('Đã ngắt kết nối Relay Server.'),
       );
     }
 

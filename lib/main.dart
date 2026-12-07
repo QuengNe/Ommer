@@ -966,7 +966,6 @@ class _HomeFeatureCard extends StatelessWidget {
 // ======================================================
 
 
-
 class MinecraftPage extends StatefulWidget {
   const MinecraftPage({super.key});
 
@@ -975,66 +974,49 @@ class MinecraftPage extends StatefulWidget {
 }
 
 class _MinecraftPageState extends State<MinecraftPage> {
+  // IP máy tính đang chạy relay_server.js.
   static const String relayHost = '192.168.1.11';
   static const int androidDiagnosticPort = 19135;
 
   final TextEditingController roomController = TextEditingController();
   late final RelayClient relay;
   final MinecraftUdpService udpDiagnostic = MinecraftUdpService();
-
   StreamSubscription<Map<String, dynamic>>? eventSubscription;
 
   bool loading = false;
   bool connected = false;
   bool udpListening = false;
-
   String? roomCode;
-  String role = '';
   String status = 'Chưa kết nối máy chủ';
-
+  String role = '';
   String udpStatus = 'Chưa mở cổng UDP trên điện thoại';
   int udpReceivedPackets = 0;
   int udpReceivedBytes = 0;
   String udpLastPacket = '';
 
-  String? guestProxyEndpoint;
-
   @override
   void initState() {
     super.initState();
-
     relay = RelayClient(host: relayHost);
-
     eventSubscription = relay.events.listen((event) {
       if (!mounted) return;
-
       final type = event['type'];
-
       if (type == 'udp_ready') {
-        setState(() {
-          status = 'UDP OMLT đã đăng ký thành công.';
-        });
+        setState(() => status = 'UDP Relay đã đăng ký thành công.');
       } else if (type == 'udp_packet') {
-        setState(() {
-          status = 'Relay nhận ${event['length'] ?? 0} byte UDP.';
-        });
+        setState(() => status = 'Relay nhận ${event['length'] ?? 0} byte UDP.');
       } else if (type == 'guest_joined') {
-        setState(() {
-          status = 'Có người chơi vừa tham gia phòng!';
-        });
-
+        setState(() => status = 'Có người chơi vừa tham gia phòng!');
         showMessage('Một người chơi đã vào phòng của bạn.');
       } else if (type == 'host_disconnected') {
         setState(() {
           connected = false;
           roomCode = null;
-          guestProxyEndpoint = null;
           status = 'Chủ phòng đã ngắt kết nối.';
         });
       } else if (type == 'disconnected') {
         setState(() {
           connected = false;
-          guestProxyEndpoint = null;
           status = 'Mất kết nối đến máy chủ.';
         });
       } else if (type == 'connection_error') {
@@ -1043,9 +1025,7 @@ class _MinecraftPageState extends State<MinecraftPage> {
           status = 'Lỗi kết nối máy chủ: ${event['message'] ?? ''}';
         });
       } else if (type == 'udp_error') {
-        setState(() {
-          status = 'Lỗi UDP Relay: ${event['message'] ?? ''}';
-        });
+        setState(() => status = 'Lỗi UDP Relay: ${event['message'] ?? ''}');
       }
     });
   }
@@ -1061,43 +1041,24 @@ class _MinecraftPageState extends State<MinecraftPage> {
 
   void showMessage(String message) {
     if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
-
-  // =====================================================
-  // ANDROID UDP DIAGNOSTIC
-  // =====================================================
 
   Future<void> startAndroidUdpDiagnostic() async {
     if (udpListening) return;
-
     try {
-      final result = await udpDiagnostic.start(
-        port: androidDiagnosticPort,
-      );
-
+      final result = await udpDiagnostic.start(port: androidDiagnosticPort);
       if (!mounted) return;
-
       setState(() {
         udpListening = true;
         udpStatus = 'Đang lắng nghe UDP tại cổng $androidDiagnosticPort';
-        udpReceivedPackets =
-            (result['receivedPackets'] as num?)?.toInt() ?? 0;
-        udpReceivedBytes =
-            (result['receivedBytes'] as num?)?.toInt() ?? 0;
+        udpReceivedPackets = (result['receivedPackets'] as num?)?.toInt() ?? 0;
+        udpReceivedBytes = (result['receivedBytes'] as num?)?.toInt() ?? 0;
       });
-
       showMessage('Đã mở cổng UDP chẩn đoán trên điện thoại.');
     } catch (e) {
       if (!mounted) return;
-
-      setState(() {
-        udpStatus = 'Không mở được UDP: $e';
-      });
-
+      setState(() => udpStatus = 'Không mở được UDP: $e');
       showMessage('Lỗi mở UDP: $e');
     }
   }
@@ -1105,30 +1066,19 @@ class _MinecraftPageState extends State<MinecraftPage> {
   Future<void> refreshAndroidUdpStatus() async {
     try {
       final result = await udpDiagnostic.status();
-
       if (!mounted) return;
-
       setState(() {
         udpListening = result['running'] == true;
-
-        udpReceivedPackets =
-            (result['receivedPackets'] as num?)?.toInt() ?? 0;
-
-        udpReceivedBytes =
-            (result['receivedBytes'] as num?)?.toInt() ?? 0;
-
+        udpReceivedPackets = (result['receivedPackets'] as num?)?.toInt() ?? 0;
+        udpReceivedBytes = (result['receivedBytes'] as num?)?.toInt() ?? 0;
         udpLastPacket = result['lastPacket']?.toString() ?? '';
-
         udpStatus = udpListening
             ? 'Đang lắng nghe UDP tại cổng ${result['port']}'
             : 'UDP chẩn đoán đang tắt';
       });
     } catch (e) {
       if (!mounted) return;
-
-      setState(() {
-        udpStatus = 'Không đọc được trạng thái UDP: $e';
-      });
+      setState(() => udpStatus = 'Không đọc được trạng thái UDP: $e');
     }
   }
 
@@ -1136,25 +1086,19 @@ class _MinecraftPageState extends State<MinecraftPage> {
     try {
       await udpDiagnostic.stop();
     } catch (_) {}
-
     if (!mounted) return;
-
     setState(() {
       udpListening = false;
       udpStatus = 'Đã đóng cổng UDP chẩn đoán';
     });
   }
 
-  // =====================================================
-  // HOST TUNNEL
-  // =====================================================
-
   Future<void> startHostTunnel() async {
     final room = relay.roomCode;
     final token = relay.roomToken;
 
     if (room == null || token == null) {
-      throw Exception('Không tìm thấy mã phòng hoặc room token.');
+      throw Exception('Không tìm thấy mã phòng hoặc room token');
     }
 
     final result = await udpDiagnostic.startTunnel(
@@ -1167,563 +1111,236 @@ class _MinecraftPageState extends State<MinecraftPage> {
     debugPrint('HOST TUNNEL STARTED: $result');
   }
 
-  // =====================================================
-  // CREATE ROOM
-  // =====================================================
-
   Future<void> createRoom() async {
     if (loading || connected) return;
-
     setState(() {
       loading = true;
       status = 'Đang tạo phòng...';
     });
-
     try {
       final code = await relay.createRoom();
-
       await startHostTunnel();
-
       if (!mounted) return;
-
       setState(() {
         roomCode = code;
         role = 'Chủ phòng';
         connected = true;
-        guestProxyEndpoint = null;
-        status = 'Đã tạo phòng Relay và khởi động Host Tunnel.';
+        status = 'Phòng đã được tạo thành công.';
       });
-
       showMessage('Đã tạo phòng Minecraft.');
     } catch (e) {
       if (!mounted) return;
-
-      setState(() {
-        status = 'Không thể tạo phòng: $e';
-      });
-
+      setState(() => status = 'Không thể tạo phòng: $e');
       showMessage('Lỗi: $e');
     } finally {
-      if (mounted) {
-        setState(() => loading = false);
-      }
+      if (mounted) setState(() => loading = false);
     }
   }
 
-  // =====================================================
-  // JOIN ROOM
-  // =====================================================
-
   Future<void> joinRoom() async {
     if (loading || connected) return;
-
     final code = roomController.text.trim();
-
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
       showMessage('Mã phòng phải gồm 6 chữ số.');
       return;
     }
-
     setState(() {
       loading = true;
       status = 'Đang tham gia phòng...';
     });
-
     try {
       final joinedCode = await relay.joinRoom(code);
-
-      final proxyEndpoint = relay.proxyEndpoint;
-
-      if (proxyEndpoint == null) {
-        throw Exception('Không nhận được địa chỉ UDP proxy từ Relay.');
-      }
-
       if (!mounted) return;
-
       setState(() {
         roomCode = joinedCode;
         role = 'Người tham gia';
         connected = true;
-        guestProxyEndpoint = proxyEndpoint;
-
-        status = 'Đã vào phòng Relay. Đã nhận UDP proxy.';
+        status = 'Đã kết nối với phòng.';
       });
-
-      showMessage(
-        'Đã tham gia phòng $joinedCode. Proxy: $proxyEndpoint',
-      );
-
-      debugPrint('GUEST ROOM: $joinedCode');
-      debugPrint('GUEST TOKEN: ${relay.roomToken}');
-      debugPrint('GUEST PROXY: $proxyEndpoint');
+      showMessage('Đã tham gia phòng $joinedCode.');
     } catch (e) {
       if (!mounted) return;
-
-      setState(() {
-        status = 'Không thể tham gia phòng: $e';
-      });
-
+      setState(() => status = 'Không thể tham gia phòng: $e');
       showMessage('Lỗi: $e');
     } finally {
-      if (mounted) {
-        setState(() => loading = false);
-      }
+      if (mounted) setState(() => loading = false);
     }
   }
 
-  // =====================================================
-  // CONNECTION TEST
-  // =====================================================
-
   Future<void> testConnection() async {
     if (!connected) return;
-
     try {
       await relay.ping();
-
-      if (!mounted) return;
-
-      if (role == 'Người tham gia') {
-        setState(() {
-          status = 'TCP OK. Guest proxy: ${relay.proxyEndpoint}';
-        });
-
-        showMessage(
-          'TCP Relay OK. Đã nhận thông tin UDP proxy.',
-        );
-      } else {
-        setState(() {
-          status = 'TCP OK. Host Tunnel đang chạy trên Android.';
-        });
-
-        showMessage(
-          'TCP Relay OK. Kiểm tra UDP Tunnel qua log Android.',
-        );
+      if (!relay.isUdpReady) {
+        showMessage('TCP hoạt động nhưng UDP Relay chưa sẵn sàng.');
+        return;
       }
+      relay.sendUdpPayload('OMLET_PROBE:$role:${DateTime.now().millisecondsSinceEpoch}');
+      if (!mounted) return;
+      setState(() => status = 'Đã gửi gói UDP thử nghiệm qua Relay.');
+      showMessage('TCP OK - Đã gửi dữ liệu UDP Relay!');
     } catch (e) {
       showMessage('Kiểm tra Relay thất bại: $e');
     }
   }
 
-  // =====================================================
-  // LEAVE ROOM
-  // =====================================================
-
   Future<void> leaveRoom() async {
-    if (loading) return;
-
+    setState(() => loading = true);
+    await relay.disconnect();
+    if (!mounted) return;
     setState(() {
-      loading = true;
+      connected = false;
+      roomCode = null;
+      role = '';
+      status = 'Đã ngắt kết nối.';
+      loading = false;
     });
-
-    try {
-      await relay.disconnect();
-
-      if (!mounted) return;
-
-      setState(() {
-        connected = false;
-        roomCode = null;
-        role = '';
-        guestProxyEndpoint = null;
-        status = 'Đã ngắt kết nối.';
-      });
-    } catch (e) {
-      if (!mounted) return;
-
-      showMessage('Lỗi khi rời phòng: $e');
-    } finally {
-      if (mounted) {
-        setState(() => loading = false);
-      }
-    }
   }
-
-  // =====================================================
-  // STATUS CARD
-  // =====================================================
 
   Widget statusCard() => appCard(
-        child: Row(
-          children: [
-            Icon(
-              connected ? Icons.cloud_done : Icons.cloud_off,
-              color: connected ? Colors.greenAccent : muted,
-              size: 30,
-            ),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'TRẠNG THÁI RELAY',
-                    style: TextStyle(
-                      color: muted,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    status,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (loading)
-              const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  color: orange,
-                  strokeWidth: 2,
-                ),
-              ),
-          ],
-        ),
-      );
-
-  // =====================================================
-  // UDP DIAGNOSTIC CARD
-  // =====================================================
+    child: Row(children: [
+      Icon(connected ? Icons.cloud_done : Icons.cloud_off,
+          color: connected ? Colors.greenAccent : muted, size: 30),
+      const SizedBox(width: 13),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('TRẠNG THÁI RELAY', style: TextStyle(color: muted, fontSize: 10,
+            fontWeight: FontWeight.bold, letterSpacing: 1)),
+        const SizedBox(height: 5),
+        Text(status, style: const TextStyle(fontWeight: FontWeight.bold)),
+      ])),
+      if (loading) const SizedBox(width: 20, height: 20,
+          child: CircularProgressIndicator(color: orange, strokeWidth: 2)),
+    ]),
+  );
 
   Widget androidUdpDiagnosticCard() => appCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.phonelink_ring, color: orange),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'KIỂM TRA UDP TRÊN ĐIỆN THOẠI',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Mở một cổng UDP riêng trên Android để kiểm tra khả năng '
-              'nhận dữ liệu từ máy tính. Cổng này độc lập với UDP Relay '
-              '19133 và Minecraft 19132.',
-              style: TextStyle(
-                color: muted,
-                fontSize: 12,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              udpStatus,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              'Gói nhận: $udpReceivedPackets • Dữ liệu: $udpReceivedBytes byte',
-              style: const TextStyle(color: muted, fontSize: 12),
-            ),
-            if (udpLastPacket.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              SelectableText(
-                'Gói cuối: $udpLastPacket',
-                style: const TextStyle(
-                  color: orange,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed:
-                      udpListening ? null : startAndroidUdpDiagnostic,
-                  icon: const Icon(Icons.play_arrow),
-                  label: const Text('MỞ UDP'),
-                ),
-                OutlinedButton.icon(
-                  onPressed:
-                      udpListening ? refreshAndroidUdpStatus : null,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('LÀM MỚI'),
-                ),
-                TextButton.icon(
-                  onPressed:
-                      udpListening ? stopAndroidUdpDiagnostic : null,
-                  icon: const Icon(Icons.stop),
-                  label: const Text('DỪNG'),
-                ),
-              ],
-            ),
-          ],
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Row(children: [
+        Icon(Icons.phonelink_ring, color: orange),
+        SizedBox(width: 8),
+        Expanded(child: Text('KIỂM TRA UDP TRÊN ĐIỆN THOẠI',
+            style: TextStyle(fontWeight: FontWeight.bold))),
+      ]),
+      const SizedBox(height: 8),
+      const Text('Mở một cổng UDP riêng trên Android để kiểm tra xem điện thoại '
+          'có nhận được gói tin từ máy tính qua Wi-Fi hay không. Cổng này độc lập '
+          'với UDP Relay 19133 và Minecraft 19132.',
+          style: TextStyle(color: muted, fontSize: 12, height: 1.5)),
+      const SizedBox(height: 10),
+      Text(udpStatus, style: const TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 5),
+      Text('Gói nhận: $udpReceivedPackets  •  Dữ liệu: $udpReceivedBytes byte',
+          style: const TextStyle(color: muted, fontSize: 12)),
+      if (udpLastPacket.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        SelectableText('Gói cuối: $udpLastPacket',
+            style: const TextStyle(color: orange, fontSize: 12)),
+      ],
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        FilledButton.icon(
+          onPressed: udpListening ? null : startAndroidUdpDiagnostic,
+          icon: const Icon(Icons.play_arrow), label: const Text('MỞ UDP'),
         ),
-      );
-
-  // =====================================================
-  // ROOM CARD
-  // =====================================================
+        OutlinedButton.icon(
+          onPressed: udpListening ? refreshAndroidUdpStatus : null,
+          icon: const Icon(Icons.refresh), label: const Text('LÀM MỚI'),
+        ),
+        TextButton.icon(
+          onPressed: udpListening ? stopAndroidUdpDiagnostic : null,
+          icon: const Icon(Icons.stop), label: const Text('DỪNG'),
+        ),
+      ]),
+    ]),
+  );
 
   Widget roomCard() => appCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'PHÒNG CỦA BẠN',
-              style: TextStyle(
-                color: orange,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Mã phòng',
-              style: TextStyle(color: muted),
-            ),
-            const SizedBox(height: 5),
-            Row(
-              children: [
-                Expanded(
-                  child: SelectableText(
-                    roomCode ?? '',
-                    style: const TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 5,
-                      color: orange,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: roomCode == null
-                      ? null
-                      : () async {
-                          await Clipboard.setData(
-                            ClipboardData(text: roomCode!),
-                          );
-                          showMessage('Đã sao chép mã phòng!');
-                        },
-                  icon: const Icon(Icons.copy),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              role,
-              style: const TextStyle(color: muted),
-            ),
-            if (guestProxyEndpoint != null) ...[
-              const SizedBox(height: 12),
-              const Text(
-                'GUEST UDP PROXY',
-                style: TextStyle(
-                  color: orange,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 11,
-                ),
-              ),
-              const SizedBox(height: 5),
-              SelectableText(
-                guestProxyEndpoint!,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 5),
-              const Text(
-                'Đã nhận endpoint từ Relay. Android Tunnel raw UDP '
-                'sẽ được tích hợp ở bước Kotlin tiếp theo.',
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 11,
-                  height: 1.4,
-                ),
-              ),
-            ],
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: loading ? null : testConnection,
-                icon: const Icon(Icons.wifi_tethering),
-                label: const Text('KIỂM TRA RELAY'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.redAccent,
-                ),
-                onPressed: loading ? null : leaveRoom,
-                icon: const Icon(Icons.exit_to_app),
-                label: const Text('RỜI PHÒNG'),
-              ),
-            ),
-          ],
-        ),
-      );
-
-  // =====================================================
-  // PAGE
-  // =====================================================
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('PHÒNG CỦA BẠN', style: TextStyle(color: orange, fontSize: 11,
+          fontWeight: FontWeight.bold, letterSpacing: 1)),
+      const SizedBox(height: 12),
+      const Text('Mã phòng', style: TextStyle(color: muted)),
+      const SizedBox(height: 5),
+      Row(children: [
+        Expanded(child: SelectableText(roomCode ?? '', style: const TextStyle(
+            fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: 5, color: orange))),
+        IconButton(onPressed: roomCode == null ? null : () async {
+          await Clipboard.setData(ClipboardData(text: roomCode!));
+          showMessage('Đã sao chép mã phòng!');
+        }, icon: const Icon(Icons.copy)),
+      ]),
+      const SizedBox(height: 8),
+      Text(role, style: const TextStyle(color: muted)),
+      const SizedBox(height: 18),
+      SizedBox(width: double.infinity, child: OutlinedButton.icon(
+        onPressed: loading ? null : testConnection,
+        icon: const Icon(Icons.wifi_tethering), label: const Text('KIỂM TRA RELAY'))),
+      const SizedBox(height: 8),
+      SizedBox(width: double.infinity, child: FilledButton.icon(
+        style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+        onPressed: loading ? null : leaveRoom,
+        icon: const Icon(Icons.exit_to_app), label: const Text('RỜI PHÒNG'))),
+    ]),
+  );
 
   @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            sectionTitle(
-              'Minecraft',
-              subtitle: 'Tạo phòng và kết nối qua Omlet Reborn Relay',
-            ),
-            const SizedBox(height: 20),
-            appCard(
-              child: Column(
-                children: [
-                  const Icon(
-                    Icons.sports_esports,
-                    color: orange,
-                    size: 52,
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Omlet Reborn Multiplayer',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Tạo phòng riêng hoặc nhập mã phòng để kết nối '
-                    'với người chơi khác.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: muted,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            statusCard(),
-            const SizedBox(height: 18),
-            androidUdpDiagnosticCard(),
-            const SizedBox(height: 25),
-            if (connected && roomCode != null)
-              roomCard()
-            else ...[
-              sectionTitle(
-                'Tạo phòng mới',
-                subtitle: 'Bạn sẽ trở thành chủ phòng',
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: orange,
-                  ),
-                  onPressed: loading ? null : createRoom,
-                  icon: const Icon(Icons.add_circle_outline),
-                  label: const Text(
-                    'TẠO PHÒNG',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 28),
-              sectionTitle(
-                'Tham gia phòng',
-                subtitle: 'Nhập mã 6 chữ số do bạn bè cung cấp',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: roomController,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                decoration: InputDecoration(
-                  hintText: 'Ví dụ: 123456',
-                  counterText: '',
-                  prefixIcon: const Icon(Icons.meeting_room_outlined),
-                  filled: true,
-                  fillColor: surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: OutlinedButton.icon(
-                  onPressed: loading ? null : joinRoom,
-                  icon: const Icon(Icons.login),
-                  label: const Text(
-                    'THAM GIA PHÒNG',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 25),
-            appCard(
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.info_outline, color: orange),
-                      SizedBox(width: 8),
-                      Text(
-                        'Thông tin thử nghiệm',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 10),
-                  Text(
-                    'Bước này hoàn thiện việc trao đổi thông tin phòng '
-                    'và nhận UDP proxy. Nó chưa chuyển tiếp gói tin '
-                    'Minecraft Bedrock. Phần Android VPN/raw UDP sẽ '
-                    'được triển khai tiếp trong Kotlin.',
-                    style: TextStyle(
-                      color: muted,
-                      height: 1.5,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        sectionTitle('Minecraft', subtitle: 'Tạo phòng và kiểm tra đường truyền UDP'),
+        const SizedBox(height: 20),
+        appCard(child: Column(children: [
+          const Icon(Icons.sports_esports, color: orange, size: 52),
+          const SizedBox(height: 12),
+          const Text('Omlet Reborn Multiplayer', textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          const Text('Tạo phòng riêng hoặc nhập mã phòng để kết nối với người chơi khác.',
+              textAlign: TextAlign.center, style: TextStyle(color: muted, height: 1.5)),
+        ])),
+        const SizedBox(height: 18),
+        statusCard(),
+        const SizedBox(height: 18),
+        androidUdpDiagnosticCard(),
+        const SizedBox(height: 25),
+        if (connected && roomCode != null) roomCard() else ...[
+          sectionTitle('Tạo phòng mới', subtitle: 'Bạn sẽ trở thành chủ phòng'),
+          const SizedBox(height: 12),
+          SizedBox(width: double.infinity, height: 52, child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: orange),
+            onPressed: loading ? null : createRoom,
+            icon: const Icon(Icons.add_circle_outline),
+            label: const Text('TẠO PHÒNG', style: TextStyle(fontWeight: FontWeight.bold)))),
+          const SizedBox(height: 28),
+          sectionTitle('Tham gia phòng', subtitle: 'Nhập mã 6 chữ số do bạn bè cung cấp'),
+          const SizedBox(height: 12),
+          TextField(controller: roomController, keyboardType: TextInputType.number,
+            maxLength: 6, decoration: InputDecoration(hintText: 'Ví dụ: 123456',
+              counterText: '', prefixIcon: const Icon(Icons.meeting_room_outlined),
+              filled: true, fillColor: surface,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(15),
+                  borderSide: BorderSide.none))),
+          const SizedBox(height: 12),
+          SizedBox(width: double.infinity, height: 52, child: OutlinedButton.icon(
+            onPressed: loading ? null : joinRoom, icon: const Icon(Icons.login),
+            label: const Text('THAM GIA PHÒNG', style: TextStyle(fontWeight: FontWeight.bold)))),
+        ],
+        const SizedBox(height: 25),
+        appCard(child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [Icon(Icons.info_outline, color: orange), SizedBox(width: 8),
+            Text('Thông tin thử nghiệm', style: TextStyle(fontWeight: FontWeight.bold))]),
+          SizedBox(height: 10),
+          Text('Bài kiểm tra UDP Android chỉ xác nhận điện thoại nhận được gói UDP '
+              'từ máy tính. Nó chưa phải Minecraft Tunnel và chưa chuyển tiếp gói '
+              'RakNet của Minecraft Bedrock. Sau khi kiểm tra này hoạt động, ta mới '
+              'tiếp tục tích hợp đường hầm Minecraft.',
+              style: TextStyle(color: muted, height: 1.5, fontSize: 12)),
+        ])),
+      ]),
+    ),
+  );
 }
-
 
 
 class _MinecraftFeature extends StatelessWidget {
